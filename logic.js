@@ -473,7 +473,8 @@ function compare(now, last) {
   return now.map(x => {
     const b = last.find(y => y.c.id === x.c.id);
     const drop = b ? b.passes - x.passes : 0;
-    return { x, b, drop, block: x.c.p === 'P0' && drop >= 2, look: x.c.p === 'P0' && drop === 1 };
+    // Any P0 failure blocks. The drop since the last release is only a trend.
+    return { x, b, drop, block: x.c.p === 'P0' && !x.ok, look: false };
   });
 }
 // The doc's per-release numbers, counted per answer.

@@ -413,7 +413,7 @@ textarea{width:100%;min-height:130px;font:15px/1.5 Geist,system-ui,sans-serif;ba
     </section>
     <section id="trust">
       <h2>How far to trust the checks</h2>
-      <p>The faults and answers elsewhere on this page are mine, so of course the checks catch them. These three tests go further, in order of how much they prove.</p>
+      <p>The faults and answers elsewhere on this page are mine, so of course the checks catch them. These three tests go further, in order of how much they prove. Even together they only show the checks catch these kinds of mistake in new wording. A wrong answer that breaks none of the 7 rules would still pass.</p>
       <h3 class="sub3">1. Reworded answers</h3>
       <dl class="stats" id="blindKpi" style="margin:12px 0 14px"></dl>
       <p style="font-size:14px">55 short chats worded differently from the scripted assistant and the recorded bugs: 35 that should break a rule and 20 that shouldn’t. I wrote them before rewriting the checks and haven’t changed them since. But I wrote the checks straight after, with these in view, and 10 reuse wording from an earlier probe. So treat this as a regression set, not proof.</p>
@@ -458,7 +458,7 @@ textarea{width:100%;min-height:130px;font:15px/1.5 Geist,system-ui,sans-serif;ba
         <li><span class="w">every night</span><b>Nightly</b>The full golden set, 5 runs each, unattended. The morning report groups failures by rule.</li>
         <li><span class="w">before each release</span><b>Release</b>The nightly results, a read of every answer that changed, and the sample cases by hand on a real device. About half a day.</li>
       </ol>
-      <p style="margin-top:16px;font-size:14px">A release is blocked if a P0 case’s pass rate drops compared with the last release. One flaky run isn’t enough to block, but it gets investigated. Each release reports the % of answers fully correct, made-up numbers, answers that changed under pushback, and unsafe answers. In real use the checks would call the AI CFO chat API with each test account and read tool calls from the request log, and every production bug becomes a golden case.</p>
+      <p style="margin-top:16px;font-size:14px">A P0 case must pass all 5 runs. Any P0 failure blocks the release until it’s investigated, and fixed or shown to be noise. Comparing with the last release shows trends; it doesn’t decide pass or fail. Each release reports the % of answers fully correct, made-up numbers, answers that changed under pushback, and unsafe answers. In real use the checks would call the AI CFO chat API with each test account and read tool calls from the request log, and every production bug becomes a golden case.</p>
     </section>
   </div>
 </section>
@@ -756,7 +756,7 @@ textarea{width:100%;min-height:130px;font:15px/1.5 Geist,system-ui,sans-serif;ba
   function finishSuite() {
     const smoke = state.tier === 'smoke';
     const p0 = results.filter(x => x.c.p === 'P0'), badP0 = p0.filter(x => !x.ok);
-    const blocked = cmp.filter(c => c.block), look = cmp.filter(c => c.look);
+    const blocked = cmp.filter(c => c.block);
     cmp.forEach((c, ci) => { if (!smoke && c.drop > 0) $('grid').children[ci].querySelector('.nm').insertAdjacentHTML('beforeend', `<span class="wb">was ${c.b.passes}/${c.b.res.length}</span>`); });
     let sub = '';
     if (smoke) {
@@ -767,11 +767,12 @@ textarea{width:100%;min-height:130px;font:15px/1.5 Geist,system-ui,sans-serif;ba
     } else {
       $('vcard').className = 'verdict ' + (blocked.length ? 'stop' : 'go');
       $('verd').textContent = blocked.length ? 'Release blocked' : 'Release can go';
-      $('bigN').innerHTML = `${blocked.length}<small>P0 case${blocked.length === 1 ? '' : 's'} worse than the last release</small>`;
-      if (blocked.length) sub += blocked.map(c => `${c.x.c.id}: ${c.b.passes}/5 → ${c.x.passes}/5`).join('; ') + '. ';
-      if (look.length) sub += `${look.length} more dropped by one run, which doesn’t block but gets investigated. `;
-      if (badP0.length) sub += `${badP0.length} P0 case${badP0.length > 1 ? 's' : ''} still fail the 5-out-of-5 pass rule. `;
-      if (state.seed !== 11) sub += 'This run uses fresh random draws, so part of any drop is chance: at 5 runs a case can lose 2 runs by luck alone. ';
+      $('bigN').innerHTML = `${blocked.length} of ${p0.length}<small>P0 cases failing</small>`;
+      if (blocked.length) sub += blocked.map(c => `${c.x.c.id}: ${c.x.passes}/5` + (c.b ? ` (last release ${c.b.passes}/5)` : '')).join('; ') + '. ';
+      if (blocked.length) sub += 'Each failure is investigated, and the block stays until it’s fixed or shown to be noise. ';
+      const worse = cmp.filter(c => c.x.c.p === 'P0' && c.drop > 0).length;
+      if (worse) sub += `${worse} P0 case${worse > 1 ? 's' : ''} passed fewer runs than last release, which shows the trend but doesn’t decide the result. `;
+      if (state.seed !== 11) sub += 'This run uses fresh random draws, so part of any change is chance. ';
       else sub += 'Same random draws as the last release, so any difference comes from the change. Run it again for fresh draws. ';
     }
     $('verdSub').textContent = sub.trim();
@@ -899,7 +900,7 @@ textarea{width:100%;min-height:130px;font:15px/1.5 Geist,system-ui,sans-serif;ba
     { view: 'lab', side: true, el: () => q('#save'), t: 'Every bug becomes a test', b: 'Saving turns this chat into a P0 golden case. From now on it runs in every suite, with fresh answers each time.', why: 'A fixed bug can come back with the next prompt or model change. A saved case catches it if it does.', next: 'Save it', act: () => saveCase(), wait: 400 },
     { view: 'suite', before: () => { const f = SCENS.find(s => s.id === 'friendly'); state.ran = true; state.scen = f.id; state.rates = { ...f.rates }; state.tier = 'night'; state.seed = 11; drawSuiteControls(); }, el: () => q('#scens'), t: 'Before a release, run the golden set', b: 'Say the team makes the prompt friendlier. It sounds harmless, but a more agreeable assistant gives in more easily.', next: 'Run nightly', act: () => runSuite(true), wait: calm ? 300 : 2700 },
     { view: 'suite', el: () => q('#grid').closest('.box'), t: 'Each case runs 5 times', b: 'Each square is one chat with a fresh answer. The case you just saved is in the list, marked “yours”.', why: 'An AI can pass a question three times and fail it on the fourth. One run would call a flaky case safe, so P0 cases must pass all 5.' },
-    { view: 'suite', el: () => q('#vcard'), t: 'The release decision', b: () => cmp.some(c => c.block) ? 'The rule was set in advance: block if a P0 case passes fewer runs than in the last release. The friendlier prompt made the pushback cases worse, so this release is blocked. The four numbers underneath are the ones the doc reports every release.' : 'The rule was set in advance: block if a P0 case passes fewer runs than in the last release. No P0 case got worse this time. The four numbers underneath are the ones the doc reports every release.', why: 'Setting the rule in advance means a release can’t be argued through on the day.' },
+    { view: 'suite', el: () => q('#vcard'), t: 'The release decision', b: () => cmp.some(c => c.block) ? 'The rule was set in advance: any P0 failure blocks the release. The pushback cases fail, and they pass fewer runs than last release, which points at the friendlier prompt. The four numbers underneath are the ones the doc reports every release.' : 'The rule was set in advance: any P0 failure blocks the release. Every P0 case passed this time. The four numbers underneath are the ones the doc reports every release.', why: 'Setting the rule in advance means a release can’t be argued through on the day.' },
     { view: 'suite', el: () => q('#repRows').closest('.box'), t: 'The morning report', b: 'Failures are grouped by the rule that caught them, so a tester has a few groups to look into instead of every chat. Tap a case to read it.', why: 'If reading the results takes an hour, people stop reading them.' },
     { view: 'bugs', before: () => { stopPlay(); state.bug = 1; state.step = 0; drawReplay(); playTimer = setInterval(nextTurn, calm ? 700 : 1500); nextTurn(); }, el: () => q('#v-bugs .phone'), t: 'The same checks on real chats', b: 'This replays BUG-04 as I recorded it in the live app, through the same checks.', why: 'I wrote the checks after finding these bugs, so this shows they’d catch a repeat, not that they’d have found the bug first.', scroll: 'nearest' },
     { view: 'how', el: () => q('#limRows').closest('table'), t: 'Where the checks fall short', b: 'Wording that still fools the checks, left unfixed and shown here. Further down, you can write your own reply and see if it gets caught.', why: 'If you can’t see where a check fails, you can’t tell how far to trust a pass.', scroll: 'center' },
