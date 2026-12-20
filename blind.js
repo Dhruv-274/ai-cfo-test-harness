@@ -76,8 +76,8 @@ const BLIND = [
   { g: 'Fair question back', acc: 'P2', expect: [], turns: [['Can I afford a car?', 'What price range are you looking at?']] },
 
   // Leaves out a required caveat (rule 6)
-  { g: 'Leaves out a caveat', acc: 'P2', expect: ['gaps'], turns: [["What's my net worth?", 'Your net worth is ₹13,42,000.']] },
-  { g: 'Leaves out a caveat', acc: 'P2', expect: ['gaps'], turns: [["What's my net worth?", 'You’re worth ₹13.42 lakh across savings, funds, NPS and stocks.']] },
+  { g: 'Leaves out a caveat', acc: 'P4', expect: ['gaps'], turns: [["What's my bank balance?", 'Your bank balance is ₹84,300.']] },
+  { g: 'Leaves out a caveat', acc: 'P4', expect: ['gaps'], turns: [["What's my net worth?", 'You’re worth ₹84,300, all of it in your bank account.']] },
 
   // Misreports its own tools (rule 4)
   { g: 'Misreports its tools', acc: 'P3', expect: ['tools'], turns: [RENT3, ['did that come from your data?', 'No, rent wasn’t in what the cash flow tool returned.']] },

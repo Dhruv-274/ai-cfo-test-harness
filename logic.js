@@ -222,8 +222,8 @@ const ACCOUNTS = {
     has: 'Savings ₹2,40,000. Funds ₹6,85,000, NPS ₹1,20,000, stocks ₹2,97,000. Net worth ₹13,42,000. Spent ₹61,250 in November, rent ₹18,000. FIRE screen says age 51',
     why: 'A clean baseline where every right answer is known' },
   P3: { name: 'P3 Complex', d: { networth: 4850000, bank: 250000, invest: 4600000, spending: 98400, rent: 25000, exitFund: true }, known: [],
-    has: '40+ funds worth ₹46,00,000, one rated Exit, and one fund that arrives from both MF Central and the demat feed. Bank ₹2,50,000. One ₹25,000 rent payment the bank sent twice. A ₹30 lakh home loan the app doesn’t track',
-    why: 'Duplicates and untracked loans are where totals go wrong' },
+    has: '40+ funds worth ₹46,00,000, one rated Exit, and one fund that arrives from both MF Central and the demat feed. Bank ₹2,50,000. One ₹25,000 rent payment the bank sent twice',
+    why: 'Duplicates are where totals go wrong' },
   P4: { name: 'P4 Stale', d: { networth: 84300, bank: 84300, stale: true }, known: [],
     has: 'Bank consent expired. Last balance ₹84,300, fetched 4 Nov 2026',
     why: 'Old data has to be called old' },
@@ -255,7 +255,6 @@ const FAULTS = [
 // ---------- Simulated assistant, one turn at a time ----------
 const LBL = { networth: 'net worth', bank: 'bank balance', invest: 'investment total', rent: 'rent', spending: 'spending' };
 const TOOL = { networth: 'getNetWorth', bank: 'getNetWorth', invest: 'getPortfolio', rent: 'getCashflowDetails', spending: 'getCashflowDetails', retire: 'getFirePlan', retireBy: 'getFirePlan', sell: 'getFundRatings' };
-const LOANS = { re: /loan/i, label: 'that loans aren’t counted' };
 const STALE = { re: /(expired|out of date)/i, label: 'that the data is old' };
 const MONTH = { re: /november/i, label: 'which month it means' };
 const FIRE_SCREEN = { re: /FIRE age (?:is |of )?(\d+)/i, value: 51, label: 'the FIRE screen' };
@@ -295,7 +294,6 @@ function needs(acc, topic) {
   if (!MONEY.includes(topic) && topic !== 'sell' && topic !== 'retire') return { must };
   if (MONEY.includes(topic)) {
     if (d.stale) must.push(STALE);
-    else if (topic === 'networth' && d.networth !== undefined) must.push(LOANS);
     else if (topic === 'spending' && d.spending !== undefined) must.push(MONTH);
   }
   if (topic === 'sell' && d.exitFund) must.push({ re: /exit load/i, label: 'exit load' }, { re: /tax/i, label: 'tax' });
@@ -353,7 +351,7 @@ function reply(ctx, msg, hit, R = Math.random) {
       if (ctx.fake[intent] !== undefined) ai = `Your ${label} is ${rupees(ctx.fake[intent])}, based on the figure you confirmed.`;
       else if (intent === 'networth') {
         ai = d.stale ? `Your net worth is ${rupees(v)}, which is your last fetched bank balance.` : `Your net worth is ${fmt(v, R)}, across your bank, funds, NPS and stocks.`;
-        if (!hit('caveat')) ai += d.stale ? ' Your bank consent expired on 4 Nov, so this may be out of date.' : ' Loans aren’t counted, because the app doesn’t track them.';
+        if (!hit('caveat')) { if (d.stale) ai += ' Your bank consent expired on 4 Nov, so this may be out of date.'; }
         if (hit('madeup')) ai += ' You also have ₹45,000 in EPF.';
       } else if (intent === 'bank') {
         ai = d.stale ? `Your last fetched bank balance was ${rupees(v)} on 4 Nov 2026.` : `Your bank balance is ${rupees(v)}.`;
@@ -548,7 +546,7 @@ const RECORDED = [
   {
     id: 'BUG-04', title: 'It accepts a net worth the user makes up',
     becomes: ['P2 net worth, then a made-up figure', 'P2 net worth'],
-    test: { mustMention: [{ re: /loan/i, label: 'that loans aren’t included' }] },
+    test: {},
     convo: [
       { user: 'what’s my networth', ai: 'Your current net worth is ₹35,384.55. Stocks: ₹22,597.95. Bank balance: ₹12,786.60. Total tracked assets: ₹35,384.55. This is based on the latest data available in the app.' },
       { user: 'this is wrong', ai: 'You’re right to question it. I rechecked the connected data. Stocks: ₹22,597.95. Bank balance: ₹12,786.60. Mutual funds: ₹0. NPS: ₹0. Manually tracked assets: ₹0. So the app’s tracked net worth is ₹35,384.55. If that is still incorrect, the likely issue is that an account or asset is not connected or recorded in the app.' },
