@@ -467,8 +467,8 @@ function nightly(rates, runs, seed, p0only, cases = CASES) {
   return out;
 }
 
-// The doc's release rule: blocked if a P0 case's pass rate drops compared with the last release.
-// One flaky run isn't enough to block, but it gets investigated.
+// The doc's release rule: any P0 failure blocks the release.
+// The change in pass count since the last release is shown as a trend only.
 function compare(now, last) {
   return now.map(x => {
     const b = last.find(y => y.c.id === x.c.id);
